@@ -1,0 +1,6 @@
+# Only send the inputs needed by the Dockerfile; ignore prebuilt archives.
+*
+!Dockerfile
+!install_r_packages.R
+!screenproject/
+!screenproject/**

@@ -1,0 +1,36 @@
+Package: screenproject
+Type: Package
+Title: Title
+Version: 1.0.0
+Author: Florian Andersch
+Maintainer: Florian Andersch <florian.andersch@imp.ac.at>
+Description: Description.
+License: CC0
+Encoding: UTF-8
+LazyData: true
+RoxygenNote: 6.0.1
+Depends: R (>= 3.4)
+Imports:
+    devtools,
+    ModelMetrics,
+    readxl,
+    rlang,
+    ROCR,
+    tidyverse,
+    RSQLite,
+    DBI,
+    dbplyr,
+    plyr,
+    BiocManager,
+    stringr,
+    stats,
+    stringr,
+    scales,
+    parallel,
+    doParallel,
+    foreach,
+    Biostrings,
+    Biobase,
+    org.Hs.eg.db,
+    org.Mm.eg.db,
+    DESeq2
