@@ -16,6 +16,11 @@
 #'   guide-based comparisons separated by library. Repeated guide/sample rows
 #'   remain in counts.rda and are skipped for normalization and sample QC.
 #'   Absent guide/sample combinations are treated as zero before count normalization.
+#' @param negative_control_genes Gene control file paths or glob patterns. Matching
+#'   headerless, single-column files are concatenated.
+#' @param negative_control_guides Guide control file paths or glob patterns. Matching
+#'   headerless, single-column files are concatenated. If unavailable, guides are
+#'   derived from the negative control genes and features.
 #' @param feature_var Feature column used to replace gene IDs. Use an empty string
 #'   or NULL to retain original gene IDs; essentialome QC and scaling must then
 #'   be disabled. Guide IDs are controlled separately by keep_original_guide_id.
@@ -24,7 +29,7 @@
 
 tidy_project <- function(pheno = "./00_requirements/pheno.xlsx",
                          features = "./02_processed/library/*.txt",
-                         counts = "./02_processed/results/counts/*/counts_mageck.txt",
+                         counts = "./02_processed/results/counts.txt",
                          contrasts = "./03_stats/contrasts.txt",
                          stats = "./03_stats/results",
                          outdir = "./04_package/",
@@ -110,6 +115,10 @@ tidy_project <- function(pheno = "./00_requirements/pheno.xlsx",
   features <- read_inputs(features, tidy_features, "features", keep_original_guide_id)
   counts <- read_inputs(counts, tidy_counts, "counts")
   contrasts <- read_input(contrasts, tidy_contrasts, "contrasts")
+  ctrl_genes <- read_inputs(negative_control_genes, readr::read_tsv,
+                           "negative control genes", col_names = "gene_id", col_types = "c")
+  negative_control_guides <- read_inputs(negative_control_guides, readr::read_tsv,
+                                       "negative control guides", col_names = "control_guides", col_types = "c")
 
   # A guide ID is unique within a library, rather than across the project.
   if (!is.null(features)) {
@@ -152,15 +161,15 @@ tidy_project <- function(pheno = "./00_requirements/pheno.xlsx",
     }
 
 
-    if(!is.null(negative_control_genes)){
-      ctrl_genes <- readr::read_tsv(file=negative_control_genes, col_names = F, col_types = "c")
-      colnames(ctrl_genes) <- "gene_id_essentialome_join"
-      ctrl_genes <- ctrl_genes %>%
+    if(!is.null(ctrl_genes)){
+      ctrl_genes_essentialome <- ctrl_genes %>%
+        dplyr::rename(gene_id_essentialome_join = gene_id) %>%
         dplyr::mutate(gene_id_essentialome_join = stringr::str_extract(gene_id_essentialome_join, pattern = "[^_]+")) %>%
         dplyr::mutate(class = "nonessential")
 
       essentialome <- essentialome %>%
-        rbind(ctrl_genes)
+        rbind(ctrl_genes_essentialome) %>%
+        dplyr::distinct()
     }
   } else {
     essentialome <- NULL
@@ -307,10 +316,7 @@ tidy_project <- function(pheno = "./00_requirements/pheno.xlsx",
   }
 
   #add own guide statistics
-  if(!is.null(negative_control_genes) && !is.null(features)){
-    ctrl_genes <- readr::read_tsv(file=negative_control_genes, col_names = F, col_types = "c")
-    colnames(ctrl_genes) <- "gene_id"
-
+  if(is.null(negative_control_guides) && !is.null(ctrl_genes) && !is.null(features)){
     negative_control_guides <- features %>%
       dplyr::filter(gene_id %in% ctrl_genes$gene_id)  %>%
       dplyr::select(guide_id)
@@ -342,12 +348,9 @@ tidy_project <- function(pheno = "./00_requirements/pheno.xlsx",
   }
 
   #scale LFCs between control_genes (0) and top X percent dropped out genes
-  if(calc_scaled_LFCs_ctrl_genes == 1 && !is.null(negative_control_genes) &&
+  if(calc_scaled_LFCs_ctrl_genes == 1 && !is.null(ctrl_genes) &&
      has_contrast_metadata && can_run("control gene scaling", gene.stats, guide.stats) &&
      nrow(contrasts) > 0){
-
-    ctrl_genes <- readr::read_tsv(file=negative_control_genes, col_names = F, col_types = "c")
-    colnames(ctrl_genes) <- "gene_id"
 
     for(i in seq_len(nrow(contrasts))){
       if(contrasts$type[i]=="facs_based"){
@@ -504,10 +507,8 @@ tidy_project <- function(pheno = "./00_requirements/pheno.xlsx",
           dplyr::select(-gene_id_essentialome_join)
       }
 
-      if(!is.null(negative_control_genes)){
+      if(!is.null(ctrl_genes)){
         if (!"essentialome_class" %in% names(features)) features$essentialome_class <- NA_character_
-        ctrl_genes <- readr::read_tsv(file=negative_control_genes, col_names = F, col_types = "c")
-        colnames(ctrl_genes) <- "gene_id"
         features$essentialome_class <- as.character(features$essentialome_class)
         features <- features %>%
           dplyr::mutate(essentialome_class = ifelse(gene_id %in% ctrl_genes$gene_id, "control", essentialome_class))

@@ -134,6 +134,7 @@ run_tests <- function() {
     on.exit(setwd(previous))
     setwd(project)
     options <- list(pheno = metadata_path, contrasts = NULL, stats = NULL,
+      counts = "02_processed/results/counts/*/counts_mageck.txt",
       feature_var = "", keep_original_guide_id = TRUE,
       calc_qc_metrics_essentialome = 0, calc_scaled_LFCs_essentialome = 0,
       run_replicates_qc = 1, make_merged_output_tables = 1)
@@ -159,7 +160,7 @@ run_tests <- function() {
       write_tsv(counts_a[c("id", "group", "s1")], "multiple/single/a.txt"),
       write_tsv(counts_b[c("id", "group", "s3")], "multiple/single/b.txt"))
     qc_calls <<- 0L
-    do.call(tidy_project, c(options, list(counts = single_paths, outdir = "single-output")))
+    do.call(tidy_project, utils::modifyList(options, list(counts = single_paths, outdir = "single-output")))
     stopifnot(qc_calls == 1L)
     single_saved <- new.env()
     load(file.path("single-output", "data", "counts.rda"), single_saved)
@@ -197,7 +198,7 @@ run_tests <- function() {
       stopifnot(nrow(table) == 1L, table$guide_id == "001")
     }
     # Input path aliases do not reread a file; rows inside separate files survive.
-    do.call(tidy_project, c(options, list(features = c(library_paths, library_paths[1], "missing-library.txt"),
+    do.call(tidy_project, utils::modifyList(options, list(features = c(library_paths, library_paths[1], "missing-library.txt"),
       counts = c(count_paths, count_paths[1], "missing-counts.txt"), outdir = "vector-output")))
     check_output("vector-output")
     write_tsv(library_a[1, ], "multiple/02_processed/library/shared-copy.txt")
