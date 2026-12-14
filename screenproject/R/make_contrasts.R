@@ -2,6 +2,8 @@
 #'
 #' Standard Project. 
 #'
+#' @param control_sgRNAs Control file basename for the contrast template. Leave
+#'   blank to fill per contrast or use the pipeline's single-file fallback.
 #' @importFrom magrittr "%>%"
 #' @export
 
@@ -15,7 +17,8 @@ make_contrasts <- function(pheno,
                            filter = "",
                            variance_estimation = "",
                            output_table_name = "",
-                           gene_level_statistics = "") 
+                           gene_level_statistics = "",
+                           control_sgRNAs = "")
 {
   parameter <- tibble::tibble(norm_method = norm_method,
                               fdr_method = fdr_method,
@@ -24,7 +27,8 @@ make_contrasts <- function(pheno,
                               filter = filter, 
                               variance_estimation = variance_estimation,
                               output_table_name = output_table_name,
-                              gene_level_statistics = gene_level_statistics)
+                              gene_level_statistics = gene_level_statistics,
+                              control_sgRNAs = control_sgRNAs)
   
   reference <- pheno %>%
     dplyr::filter(type == "reference") %>%

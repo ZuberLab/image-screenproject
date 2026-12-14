@@ -330,14 +330,19 @@ tidy_project <- function(pheno = "./00_requirements/pheno.xlsx",
   run_guide_statistics <- add_own_guide_statistics == 1 &&
     can_run("own guide statistics", guide.stats, negative_control_guides)
   if (run_gene_statistics || run_guide_statistics) {
-    cores <- parallel::detectCores()
-    workers <- if (is.na(cores)) 1L else max(1L, cores - 1L)
-    cl <- parallel::makeCluster(workers)
-    on.exit({
-      parallel::stopCluster(cl)
+    # Slurm allocates CPUs per task. Outside Slurm, parallel work is opt-in.
+    cores <- suppressWarnings(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK",
+      unset = as.character(getOption("mc.cores", 1L)))))
+    if (length(cores) != 1L || is.na(cores) || cores < 2L) {
       foreach::registerDoSEQ()
-    }, add = TRUE)
-    doParallel::registerDoParallel(cl)
+    } else {
+      cl <- parallel::makeCluster(cores - 1L)
+      on.exit({
+        parallel::stopCluster(cl)
+        foreach::registerDoSEQ()
+      }, add = TRUE)
+      doParallel::registerDoParallel(cl)
+    }
   }
 
   if(run_gene_statistics){
